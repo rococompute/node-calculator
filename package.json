@@ -1,0 +1,14 @@
+{
+  "name": "pantheon-node-calculator",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test --test-isolation=none tests/*.test.mjs",
+    "check": "sh scripts/check.sh"
+  }
+}
