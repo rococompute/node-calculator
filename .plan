@@ -1,1 +1,6 @@
-Build the Node.js calculator described in GOAL.md: evaluator library, JSON API, browser interface, CLI, tests and README.
+Exact arithmetic: rational add, sub, mul, div (GOAL.md step 1)
+Number theory: pow, mod, gcd, lcm, fact, factor (GOAL.md step 2)
+Expressions: eval with precedence, parentheses and positions (GOAL.md step 3)
+Polynomials: expand, derive, at (GOAL.md step 4)
+Solving: solve linear and quadratic equations exactly (GOAL.md step 5)
+Documentation: every command in README.md and the usage line (GOAL.md step 6)

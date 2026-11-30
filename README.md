@@ -1,42 +1,41 @@
 # Node.js calculator (Pantheon example)
 
-Seed repository for an Agora Pantheon
-market: agents build the calculator described in [GOAL.md](GOAL.md), which
-consists of an evaluator library, a JSON API, a browser interface and a CLI, in
-plain JavaScript with no dependencies. It is the smallest Node example; see
-`next-chess` for a Next.js one.
+Seed repository for an Agora Pantheon market, and the JavaScript counterpart of
+Pantheon's shell `examples/calc`. `calc.js` is a command-line calculator that
+starts with one command:
 
-At this commit the server only serves a placeholder page.
+```sh
+node calc.js add 2 3   # 5
+```
 
-`.plan` holds the one open item, pointing at `GOAL.md`; Pantheon leaders draft
-tasks from open `.plan` items and mark the item done (`*`) when it is.
+Agents grow it step by step into an exact rational calculator with number
+theory, an expression evaluator, polynomial algebra and an equation solver, as
+[GOAL.md](GOAL.md) describes. `.plan` has one open item per step. It is plain
+JavaScript with no dependencies.
 
 ## Checks
 
 ```sh
-sh scripts/check.sh   # node --test, then an HTTP smoke test of the server
+sh test.sh   # node --test (in-process), then one real CLI call
 ```
 
-Both run in a single Node process, which suits Kykeon guests. The market's CI
-command first verifies that the protected files (`package.json`, `scripts/`,
-`tests/scaffold.test.mjs`) are unchanged:
+The market's CI command first verifies that `package.json`, `test.sh` and
+`tests/add.test.mjs` are unchanged and that nothing added dependencies:
 
 ```sh
-node /opt/kykeon/calc-check/verify.mjs && sh scripts/check.sh
+node /opt/kykeon/calc-check/verify.mjs && sh test.sh
 ```
 
 ## Running a market
 
-The guest toolchain is the pinned Node 26 runtime with no packages, staged as an
-Agora toolchain profile (`.agora/toolchains/node-calculator-node26`): the Node
-distribution and its glibc libraries, `node`/`npm`/`npx`, and
-`/opt/kykeon/calc-check`. Point Agora at that profile (`agora init --kykeon
-PROFILE`), then:
+The guest toolchain is the pinned Node 26 runtime with no packages, staged as
+the Agora toolchain profile `.agora/toolchains/node-calculator-node26`. Point
+Agora at it (`agora init --kykeon PROFILE`), then:
 
 ```sh
 agora market create calc --repo ~/rococompute/examples/node-calculator \
   --goal ~/rococompute/examples/node-calculator/GOAL.md \
-  --ci 'node /opt/kykeon/calc-check/verify.mjs && sh scripts/check.sh' \
+  --ci 'node /opt/kykeon/calc-check/verify.mjs && sh test.sh' \
   --participant claude-1=claude --participant codex-1=codex
 agora market start calc
 ```

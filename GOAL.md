@@ -1,85 +1,104 @@
-# Build a Node.js calculator
+# Grow a command-line calculator into an exact algebra tool
 
-Deliver a complete, usable calculator in this repository using plain modern
-JavaScript (ES modules) on the pinned Node.js runtime. It consists of a shared
-evaluation library, a small HTTP server with a JSON API, a browser interface
-served by that server, and a command-line tool. There are no dependencies,
-build steps, accounts or external services.
+`calc.js` is a small command-line calculator in plain JavaScript (ES modules,
+Node.js 26, no dependencies): `node calc.js add 2 3` prints `5`. Extend it in
+the steps below, one task per step and in order, since later steps build on
+earlier ones. Each `.plan` line is one step.
 
-## Required behavior
+## Conventions for every command
 
-1. **Evaluator** (`src/calculator.js`). Export `evaluate(expression)`, which
-   returns a number, and `format(value)`, which returns display text.
-   - Support decimal numbers (`3`, `2.5`, `.5`), `+ - * / %`, `^`
-     (exponentiation, right-associative), parentheses, unary `+`/`-` and
-     arbitrary whitespace.
-   - Use conventional precedence: `^` binds tighter than unary minus, so
-     `-2^2` is `-4` and `2^3^2` is `512`. Multiplication, division and modulo
-     bind tighter than addition and subtraction.
-   - Parse the input yourself. Do not use `eval`, `Function`, `vm` or any other
-     way of executing the input as code.
-   - Throw a `CalculatorError` (exported) with a clear message and the
-     zero-based character position of the problem for empty input, unknown
-     characters, malformed numbers, missing operands, unbalanced parentheses,
-     division or modulo by zero, and non-finite results.
-   - `format` rounds away binary floating-point noise (`0.1 + 0.2` displays
-     `0.3`), never displays `-0`, and uses plain notation for ordinary
-     magnitudes.
+- **Calling it.** `node calc.js <command> <args...>`. `run(args)` in `calc.js`
+  returns `{code, stdout, stderr}` without printing, and tests call it in-process.
+- **Results.** A result is printed on one line, followed by a newline, with
+  exit status 0.
+- **Errors.**
+  - Invalid input (a malformed number or expression, a wrong number of
+    arguments, division by zero, a domain error) prints one line starting
+    `error: ` to stderr and exits 1.
+  - An unknown command prints a usage line listing the available commands to
+    stderr and exits 2.
+- **Exact numbers.** From step 1 on, every number is an exact rational held as
+  `BigInt` numerator and denominator in lowest terms; never use floating point
+  for results.
+  - Input numbers may be integers (`-12`), decimals (`0.1`, `.5`) or fractions
+    (`3/4`). A decimal is exact: `0.1` is 1/10.
+  - Output is an integer (`5`, `-2`) or a fraction in lowest terms with the
+    sign on the numerator (`-7/2`), never a decimal and never `-0`.
+- **Polynomials.** These are in the single variable `x`. Print them in
+  descending powers, joined by ` + ` or ` - `:
+  - write a term as `c*x^n`, or `c*x` when n is 1;
+  - omit a coefficient of 1 (print `-x` for -1), and print rational
+    coefficients as fractions (`1/2*x^2`);
+  - drop zero terms, and print `0` for the zero polynomial.
+  - Example: `x^3 - 1/2*x + 4`.
 
-2. **Server** (`server.js`). Keep exporting `createServer()`, which returns an
-   unstarted `node:http` server; `node server.js` listens on `127.0.0.1` at
-   `$PORT` (default 3000).
-   - `GET /api/evaluate?expr=...` responds `200` with JSON
-     `{"expression", "result", "display"}`, or `400` with
-     `{"error", "position"}`.
-   - Keep `GET /health` and serve the browser interface at `/`.
-   - Reject other methods and unknown paths with proper status codes, and never
-     serve files outside the application's public assets.
+## Steps
 
-3. **Browser interface** (`public/`, served at `/`).
-   - Provide a display, buttons for digits, the decimal point, the operators and
-     parentheses, plus clear, backspace and equals.
-   - Make the keyboard work: digits, operators, Enter for equals, Backspace and
-     Escape.
-   - Show errors inline without losing the expression. Keep a history of recent
-     calculations that the user can click to reuse.
-   - Use the same evaluation logic as the server: import `src/calculator.js` in
-     the browser or call the API, without a second copy of the parser.
-   - Make it comfortable on desktop and narrow screens, with labelled buttons,
-     visible focus and a polite live region for results.
+1. **Exact arithmetic.** Make `add` exact under the conventions above
+   (`add 0.1 0.2` prints `3/10`, `add 1/3 1/6` prints `1/2`), and add `sub`,
+   `mul` and `div`, each taking two numbers. Division by zero is an error.
+   Add tests in `tests/arithmetic.test.mjs`.
+2. **Number theory.**
+   - `pow a n` takes an integer n, which may be negative (`pow 2/3 -2` prints
+     `9/4`); `pow 0 -1` is an error.
+   - `mod a b` takes integers and gives a result with the sign of b.
+   - `gcd a b` and `lcm a b` take integers.
+   - `fact n` takes 0 ≤ n ≤ 1000.
+   - `factor n` takes n ≥ 2 and prints prime powers in ascending order, such
+     as `360` giving `2^3 * 3^2 * 5`.
 
-4. **Command line** (`bin/calc.js`). `node bin/calc.js "2 * (3 + 4)"` prints
-   `14`. An invalid expression prints the error to stderr and exits with status
-   1. Export a testable `main(argv, io)` so tests need not spawn processes.
+   Invalid operands are errors. Add tests in `tests/number-theory.test.mjs`.
+3. **Expressions.** `eval "<expression>"` evaluates numbers, `+ - * / ^`,
+   parentheses and unary minus with exact rationals.
+   - `^` takes an integer exponent and is right-associative, and binds tighter
+     than unary minus: `-2^2` is `-4` and `2^3^2` is `512`.
+   - Parse the input yourself. Do not use `eval`, `Function`, `vm` or anything
+     else that runs input as code.
+   - An error message names the zero-based character position of the problem.
 
-5. **Tests** (new files in `tests/`, run by `node --test`).
-   - Cover precedence, associativity, unary operators, parentheses, decimals,
-     formatting, and every error class with its position.
-   - Exercise the API through an in-process server on an ephemeral port: a
-     success, a `400` error, `/health`, an unknown path and a wrong method.
-   - Exercise the CLI through `main`.
-   - Test the application's behavior, not only Node.js itself.
+   Add tests in `tests/eval.test.mjs`.
+4. **Polynomials.**
+   - `expand "<expression in x>"` prints the canonical polynomial. The
+     expression uses the step 3 grammar plus `x`, and `^` takes non-negative
+     integer exponents: `expand "(x+1)^3 - x"` prints `x^3 + 3*x^2 + 2*x + 1`.
+   - `derive "<expression in x>"` prints the derivative.
+   - `at "<expression in x>" <number>` evaluates it exactly at that value.
 
-6. **Docs and checks.** Document how to run the server, use the interface and
-   use the CLI in `README.md`. `sh scripts/check.sh` must pass. Do not claim
-   browser interaction was tested if it was not actually tested.
+   A non-polynomial expression, such as division by a non-constant or a
+   negative exponent on `x`, is an error. Add tests in
+   `tests/polynomial.test.mjs`.
+5. **Solving.** `solve "<left> = <right>"` solves an equation in `x` that is
+   linear or quadratic once expanded. Print each real root on its own line as
+   `x = <root>`, in ascending order, with a double root printed once.
+   - Rational roots are exact.
+   - Irrational roots are `P + Q*sqrt(R)` and `P - Q*sqrt(R)`:
+     - R is a square-free integer greater than 1;
+     - Q is a positive rational, written as a fraction when needed (`1/2*`),
+       with `Q*` omitted when Q is 1;
+     - `P + ` is omitted when P is 0, and the negative root is then written
+       `-Q*sqrt(R)`.
+   - Examples:
+     - `x^2 = 2` gives `x = -sqrt(2)`, then `x = sqrt(2)`.
+     - `4*x^2 - 4*x - 1 = 0` gives `x = 1/2 - 1/2*sqrt(2)`, then
+       `x = 1/2 + 1/2*sqrt(2)`.
+   - Print `no real solutions` for a negative discriminant, `all x` for an
+     identity, and `no solutions` for a contradiction. Degree above 2 is an
+     error.
+
+   Add tests in `tests/solve.test.mjs`.
+6. **Documentation.** Document every command, with examples, in `README.md`,
+   and make the usage line list them all.
 
 ## Environment and contribution rules
 
-The initial server only serves a placeholder page; it is not a calculator. Work
-in useful increments, keep existing checks passing and add tests in new files.
-Preserve `package.json`, `scripts/` and `tests/scaffold.test.mjs`: the
-evaluator verifies those files before running the checks. Do not add
-dependencies or a `node_modules` directory, and do not replace checks with
-success messages.
-
-The guest has Node.js 26 and npm with no installed packages. Run checks directly
-with `node --test --test-isolation=none tests/*.test.mjs` or
-`sh scripts/check.sh`, which also starts the server in-process and requests its
-pages over HTTP. Prefer in-process tests to spawning child processes. No
-dependency install, internet access or host shell is available or needed.
-
-The work is complete only when a person can use the calculator in a browser and
-on the command line as described, the API behaves as specified, and the
-application's tests and checks pass. A passing scaffold check alone does not
-complete this goal.
+- **Protected files.** Keep existing behavior and add tests in new files. Do
+  not edit `package.json`, `test.sh` or `tests/add.test.mjs`: the evaluator
+  verifies them before running `sh test.sh`. Add no dependencies or
+  `node_modules`, and don't replace checks with success messages.
+- **Guest environment.** The guest has Node.js 26 and npm with no packages and
+  no internet access. Run `sh test.sh`, or
+  `node --test --test-isolation=none tests/*.test.mjs` while iterating. Prefer
+  testing through `run` in-process to spawning processes.
+- **Done.** The goal is met when every step's command works as described and
+  `sh test.sh` passes. Then mark each `.plan` item done and set the task to
+  null.
