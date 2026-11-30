@@ -8,6 +8,9 @@ plain JavaScript with no dependencies. It is the smallest Node example; see
 
 At this commit the server only serves a placeholder page.
 
+`.plan` holds the one open item, pointing at `GOAL.md`; Pantheon leaders draft
+tasks from open `.plan` items and mark the item done (`*`) when it is.
+
 ## Checks
 
 ```sh
